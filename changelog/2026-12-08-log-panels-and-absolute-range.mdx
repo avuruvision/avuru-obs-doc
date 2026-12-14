@@ -1,0 +1,17 @@
+---
+slug: log-panels-and-absolute-range
+title: "Fold, widen and follow each log panel, and pin any time window"
+authors: [avuru]
+tags: [logs, ui]
+date: 2026-12-08
+---
+
+Each service panel in Signals → Logs can now be folded, widened and followed on its own, and the global time picker accepts a start and an end. Merged to the trunk, not yet released: it ships in v0.21.0.
+
+{/* truncate */}
+
+- **Panels you fold, widen and follow.** Collapse or expand one panel, or all of them at once. Span a panel across the full width. Follow a panel and it tails the newest lines every five seconds, pinned to the top, until you stop it. Following is per panel, so one service can stay live while the others hold still. It is not offered over an absolute window, because a fixed window has nothing to tail.
+- **Panels scroll inside their own box.** A panel no longer grows the page as it loads. Its lines scroll under a sticky header inside a capped box, the next page loads when you reach the bottom, and a Back to top button appears once you are deep in. The line count in the header says how much is loaded and whether there is more.
+- **An absolute time range on every screen.** Next to the 15m, 1h, 6h and 24h presets, the picker takes a start and an end in local time, to the minute. The window is carried in the URL as `?range=custom&from=…&to=…`, so a pasted link opens on the same minutes, and it follows you from page to page like a preset does.
+
+See [Logs](/docs/signals/logs) for the screen. Until v0.21.0 is cut, this is available when you run the trunk build.
