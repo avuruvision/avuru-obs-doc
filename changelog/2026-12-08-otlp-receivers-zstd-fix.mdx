@@ -1,0 +1,18 @@
+---
+slug: otlp-receivers-zstd-fix
+title: "Close a pre-authentication memory exhaustion in the OTLP receivers"
+authors: [avuru]
+tags: [security, platform]
+date: 2026-12-08
+---
+
+The gateway and the node agent move to OpenTelemetry Collector 0.166.0, which closes GHSA-vf52-ppm4-c35w. Merged to the trunk, not yet released: it ships in v0.21.0.
+
+{/* truncate */}
+
+- **What the advisory allowed.** An unauthenticated client could exhaust the gateway's memory with a small zstd-compressed request to the OTLP gRPC or HTTP receiver. The decompression happens before authentication, so ingest keys did not help.
+- **Why a version bump and not a pin.** The flaw sits in the receivers' own code (`configgrpc` and `confighttp` v1.71.0), so no dependency floor could close it. Both collector builds move to the 0.166.0 line, and neither needs a dependency floor any more.
+- **The hub image is clean too.** `go-jose` moves to v4.1.6 (CVE-2026-116587, a denial of service) and `x/net` to v0.63.0 (CVE-2026-78661). The collector builds now use Go 1.27, the toolchain the hub already used, which clears four standard-library advisories the older builder carried.
+- **Nothing to migrate.** The ClickHouse exporter's insert statements are identical between the two lines, so no migration runs and stored data is unchanged.
+
+Until v0.21.0 is cut, the current release still carries the vulnerable receivers. If your OTLP port is reachable by clients you do not trust, restrict it at the network level in the meantime.

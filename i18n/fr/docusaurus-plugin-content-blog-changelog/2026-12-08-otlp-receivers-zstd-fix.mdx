@@ -1,0 +1,18 @@
+---
+slug: otlp-receivers-zstd-fix
+title: "Fermez une saturation mémoire avant authentification dans les récepteurs OTLP"
+authors: [avuru]
+tags: [security, platform]
+date: 2026-12-08
+---
+
+La passerelle et l'agent de nœud passent à OpenTelemetry Collector 0.166.0, ce qui ferme la GHSA-vf52-ppm4-c35w. Fusionné dans le trunk, pas encore publié : cela sort dans la v0.21.0.
+
+{/* truncate */}
+
+- **Ce que l'avis permettait.** Un client non authentifié pouvait saturer la mémoire de la passerelle avec une petite requête compressée en zstd envoyée au récepteur OTLP gRPC ou HTTP. La décompression a lieu avant l'authentification : les clés d'ingestion n'y changeaient rien.
+- **Pourquoi une montée de version et pas un épinglage.** La faille se trouve dans le code même des récepteurs (`configgrpc` et `confighttp` v1.71.0) : aucun plancher de dépendance ne pouvait la fermer. Les deux builds du collecteur passent à la ligne 0.166.0 et n'ont plus besoin de plancher de dépendance.
+- **L'image du hub est propre aussi.** `go-jose` passe en v4.1.6 (CVE-2026-116587, un déni de service) et `x/net` en v0.63.0 (CVE-2026-78661). Les builds du collecteur utilisent maintenant Go 1.27, la chaîne d'outils que le hub utilisait déjà, ce qui retire quatre avis de la bibliothèque standard que l'ancien builder portait.
+- **Rien à migrer.** Les requêtes d'insertion de l'exporteur ClickHouse sont identiques entre les deux lignes : aucune migration ne s'exécute et les données stockées ne changent pas.
+
+Tant que la v0.21.0 n'est pas publiée, la version actuelle contient encore les récepteurs vulnérables. Si votre port OTLP est joignable par des clients auxquels vous ne faites pas confiance, restreignez-le au niveau réseau en attendant.
