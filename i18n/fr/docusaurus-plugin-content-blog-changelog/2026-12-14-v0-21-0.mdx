@@ -1,0 +1,21 @@
+---
+slug: v0-21-0
+title: "v0.21.0 — Ce qui se vérifie avant d'installer : clés, privilèges, signatures"
+authors: [avuru]
+tags: [security, platform, logs, ui]
+date: 2026-12-14
+---
+
+Une commande liste les certificats et les clés que votre cluster déclare, les privilèges de l'agent de nœud sont écrits et figés par un test, et le client en ligne de commande est livré avec une signature que vous pouvez vérifier. La version ajoute aussi une plage de temps absolue et des panneaux de logs que l'on peut suivre.
+
+{/* truncate */}
+
+- **Un inventaire cryptographique en une commande.** `avuruobs crypto inventory` lance votre propre `kubectl` et liste les certificats cert-manager avec leur algorithme de clé, leur taille, leur émetteur et leur expiration, les points d'entrée TLS des objets Ingress et Gateway, les points d'entrée qui ne déclarent aucun TLS, et les politiques de TLS mutuel d'un maillage Istio. Elle ne parle à aucun hub, n'a donc besoin d'aucun jeton, et ne lit jamais un Secret. La sortie est un tableau, un CSV, du JSON ou un CBOM CycloneDX 1.6, et chaque exécution se termine par ce qu'elle n'a pas inspecté. Voir la [page de référence](/reference/crypto-inventory).
+- **Des signatures pour le client en ligne de commande.** Chaque release signe désormais le fichier `checksums.txt` du client avec la même signature sans clé que les images et le chart. Deux commandes contrôlent le fichier téléchargé : [Vérifier le binaire](/reference/crypto-inventory#verify-the-binary). La ligne `go install` du README n'a jamais fonctionné ; elle est remplacée par un téléchargement depuis la release.
+- **Les privilèges de l'agent de nœud, en une liste.** Le [README du chart](https://github.com/avuruvision/avuru-obs/blob/main/deploy/helm/README.md#what-the-node-agent-can-touch) dit ce que le capteur peut toucher sur un nœud : le mode privilégié et son alternative par capacités, l'espace de processus de l'hôte, chaque chemin d'hôte avec son mode, et les rôles de cluster que chaque option ajoute. Un test de rendu échoue quand le chart ne correspond plus à cette liste.
+- **Une identité partagée ne peut pas détenir de jeton personnel.** `POST /api/v1/tokens` vérifiait seulement que l'appelant était connecté : un visiteur passé par la connexion de démo pouvait donc créer un jeton d'API durable sur un compte que tout le monde partage. La route répond maintenant `403` pour le compte de démo et pour l'identité anonyme. Un jeton créé sur le compte de démo avant cette version reste valide tant qu'un administrateur ne l'a pas révoqué : listez-les avec `GET /api/v1/tokens?user=demo-viewer`.
+- **Une plage de temps absolue sur chaque écran.** À côté des préréglages 15m/1h/6h/24h, le sélecteur global accepte un début et une fin, à la minute. La fenêtre voyage dans l'URL : un lien collé s'ouvre sur les mêmes minutes.
+- **Des panneaux de logs à replier, élargir et suivre.** Dans Signaux → Logs, chaque panneau de service se replie, occupe toute la largeur, ou suit ses lignes les plus récentes toutes les cinq secondes pendant que les autres restent immobiles. Les lignes défilent désormais dans le cadre du panneau, et la page suivante se charge quand vous arrivez en bas.
+- **Des mises à jour de sécurité dans les images.** La passerelle et l'agent de nœud passent à la ligne 0.166.0 de l'OpenTelemetry Collector, qui corrige GHSA-vf52-ppm4-c35w : une petite requête compressée pouvait épuiser la mémoire de la passerelle avant toute authentification. L'image du hub n'a plus deux vulnérabilités HIGH (`go-jose`, `x/net`), et les collecteurs sont compilés avec Go 1.27.
+
+Voir les [artefacts de la release](https://github.com/avuruvision/avuru-obs/releases/tag/v0.21.0).

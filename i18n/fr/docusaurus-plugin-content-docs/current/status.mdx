@@ -11,7 +11,7 @@ import {StatusBadge} from '@site/src/components';
 # État des fonctionnalités
 
 Un aperçu de ce qui est disponible aujourd'hui par rapport à ce qui arrive.
-avuru obs [**v0.20.0** est publiée](/docs/releases) et le tronc évolue vite —
+avuru obs [**v0.21.0** est publiée](/docs/releases) et le tronc évolue vite —
 pour le plan, voir la [Feuille de route](/docs/roadmap), et pour les
 changements livrés le [Changelog](/changelog).
 
@@ -121,6 +121,12 @@ changements livrés le [Changelog](/changelog).
 | Un seul explorateur de logs pour plusieurs services et workloads — choisissez-les, sélectionnez les sources à lire (les lignes des applications, celles de ztunnel, celles des waypoints, tout le reste) et suivez-les en un flux fusionné du plus récent au plus ancien ou en un panneau par service, depuis Signaux → Logs et depuis Service Mesh → Logs ; sélection, sources et affichage vivent dans l'URL, et `GET /api/v1/logs` compose les sujets en une seule requête paginée sous un jeton de pagination signé | <StatusBadge status="shipped" label="Livré" /> | v0.19 |
 | Thème sombre ardoise — des surfaces ardoise et des actions bleu clair remplacent la forêt et le citron vert en mode sombre ; la carte des services et Cluster X-Ray suivent, le thème clair est inchangé, le vert ne signifie plus que « sain », et le texte secondaire est un vrai jeton qui atteint 4,5:1 sur chaque surface | <StatusBadge status="shipped" label="Livré" /> | v0.19 |
 | Le Service Mesh ne montre à un compte limité à des projets que les namespaces de ces projets — la liste des namespaces, celle des workloads, le navigateur de configuration, le détail d'un workload et d'un waypoint sont restreints aux namespaces que les projets de l'appelant atteignent, dérivés de la télémétrie de ce projet dans la fenêtre ; une identité autorisée sur tous les projets voit toujours le cluster entier | <StatusBadge status="shipped" label="Livré" /> | v0.19.1 |
+| Une plage de temps absolue sur chaque écran — à côté des préréglages 15m/1h/6h/24h, le sélecteur global accepte un début et une fin, à la minute ; la fenêtre voyage dans l'URL (`?range=custom&from=…&to=…`) : un lien collé s'ouvre sur les mêmes minutes et vous suit de page en page | <StatusBadge status="shipped" label="Livré" /> | v0.21 |
+| Des panneaux de logs à replier, élargir et suivre — dans Signaux → Logs, chaque panneau de service se replie, occupe toute la largeur, ou suit ses lignes les plus récentes toutes les cinq secondes pendant que les autres restent immobiles ; les lignes défilent dans le cadre du panneau, et la page suivante se charge quand vous arrivez en bas | <StatusBadge status="shipped" label="Livré" /> | v0.21 |
+| [Inventaire cryptographique](/reference/crypto-inventory) en ligne de commande — `avuruobs crypto inventory` liste les certificats, les algorithmes de clé, les points d'entrée TLS et les politiques TLS de maillage qu'un cluster déclare, avec votre propre `kubectl`, sans hub ni agent et sans lire un Secret ; un tableau, un CSV, du JSON ou un CBOM CycloneDX 1.6, et chaque exécution se termine par ce qu'elle n'a pas inspecté | <StatusBadge status="shipped" label="Livré" /> | v0.21 |
+| Un client en ligne de commande vérifiable — chaque release signe le fichier de sommes de contrôle du client avec la même signature sans clé que les images et le chart | <StatusBadge status="shipped" label="Livré" /> | v0.21 |
+| Les privilèges de l'agent de nœud, écrits et figés — le README du chart liste le mode privilégié et son alternative par capacités, l'espace de processus de l'hôte, chaque chemin d'hôte avec son mode, et les rôles de cluster que chaque option ajoute ; un test de rendu échoue quand le chart ne correspond plus à la liste | <StatusBadge status="shipped" label="Livré" /> | v0.21 |
+| Une identité partagée par tous ne peut pas détenir de jeton d'API personnel — le compte de démo et l'identité anonyme sont refusés (`403`) quand ils tentent d'en créer un | <StatusBadge status="shipped" label="Livré" /> | v0.21 |
 
 ## À venir
 

@@ -3,20 +3,93 @@ id: cli
 title: CLI
 sidebar_label: CLI
 sidebar_position: 3
-description: Command-line tooling for avuru obs.
+description: "Every avuruobs command, including the cryptographic inventory that needs no hub: flags, output formats, exit codes and how to verify the binary you download."
 ---
 
 # CLI
 
-Today the `hub` binary exposes two operational subcommands:
+`avuruobs` is the command-line client. It reads the same versioned API as the
+web app, with a personal API token, so it sees exactly what its owner sees. One
+command, [`crypto inventory`](/reference/crypto-inventory), needs no hub at
+all.
+
+## Install
+
+Binaries for Linux, macOS and Windows are attached to
+[every release](https://github.com/avuruvision/avuru-obs/releases).
+
+```bash
+curl -fsSL -o avuruobs https://github.com/avuruvision/avuru-obs/releases/latest/download/avuruobs_linux_amd64
+chmod +x avuruobs
+```
+
+To check the file you downloaded, see
+[Verify the binary](/reference/crypto-inventory#verify-the-binary). From a
+clone of the repository: `cd clients/cli && go build -o avuruobs ./cmd/avuruobs`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `avuruobs login --url <hub-url> --token <avurut_…>` | checks the token against the hub, then saves both |
+| `avuruobs services` | one row per service: rate, error rate, p50, p95, span count |
+| `avuruobs health` | the health of each service group |
+| `avuruobs traces` | recent traces; `--service`, `--status ok\|error`, `--tags`, `--limit` (20 by default) |
+| `avuruobs logs` | recent log records; `--service`, `--severity`, `--query`, `--tags`, `--limit` (50 by default) |
+| `avuruobs status` | one row per component the hub reports on, with its status and a detail |
+| `avuruobs version` | the client's version |
+| `avuruobs crypto inventory` | the certificates, key algorithms and TLS settings a cluster declares, through your own `kubectl`. [Its own page](/reference/crypto-inventory) |
+
+Flags shared by the commands that read the hub:
+
+| Flag | Default | What it does |
+|---|---|---|
+| `-o table\|json` | `table` | `json` is the raw API response, so a field the table has no column for is still reachable |
+| `--project NAME` | the token owner's default | the project to read |
+| `--window 15m` | `15m` | how far back to look |
+| `--fail-on EXPR` | none | exit `2` when a row matches |
+| `--timeout 30s` | `30s` | HTTP timeout |
+
+## Sign in
+
+`login` proves the token before writing anything: a saved token that no hub
+accepts would only fail later, at a worse moment. It then writes the hub URL
+and the token to `~/.avuruobs/config.json`, readable by you alone.
+
+```bash
+avuruobs login --url https://obs.example.com --token avurut_…
+```
+
+`AVURUOBS_URL` and `AVURUOBS_TOKEN` override the file. That is how a pipeline
+should supply them: a secret in the environment, not on disk. Create the token
+in **Settings → Access**. The shared demo account and the anonymous identity
+cannot create one.
+
+## Fail a pipeline on a condition
+
+`--fail-on` takes one comparison over a field of each row.
+
+```bash
+avuruobs services --fail-on 'errorRate>0.05'     # any service over 5% errors
+avuruobs services --fail-on 'p95Ms>800'
+avuruobs health   --fail-on 'status!=healthy'
+```
+
+| Exit code | Meaning |
+|---|---|
+| `0` | the command ran and nothing matched |
+| `1` | the command could not run: network, authentication, a malformed condition |
+| `2` | the condition matched |
+
+A pipeline can then tell a gate that tripped from a gate that could not run. A
+condition on a field no row carries is an error, not a pass.
+
+## The hub binary
+
+The `hub` image has its own subcommands, for operating the server:
 
 ```bash
 hub                 # run the API server (default)
 hub migrate         # run ClickHouse schema migrations
 hub -healthcheck    # probe the local hub and exit
 ```
-
-:::note Coming in v0.2
-A dedicated client CLI (`avuructl`) for queries and administration is planned for
-v0.2+. This page will document it when it lands.
-:::

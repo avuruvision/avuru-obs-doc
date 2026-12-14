@@ -1,0 +1,21 @@
+---
+slug: v0-21-0
+title: "v0.21.0 — What you can check before you install: keys, privileges, signatures"
+authors: [avuru]
+tags: [security, platform, logs, ui]
+date: 2026-12-14
+---
+
+One command lists the certificates and keys your cluster declares, the node agent's privileges are written down and pinned by a test, and the command-line client ships with a signature you can verify. The release also adds an absolute time range and log panels you can follow.
+
+{/* truncate */}
+
+- **A cryptographic inventory in one command.** `avuruobs crypto inventory` runs your own `kubectl` and lists the cert-manager certificates with their key algorithm, size, issuer and expiry, the TLS entry points of Ingress and Gateway objects, the entry points that declare no TLS, and the mutual-TLS policies of an Istio mesh. It talks to no hub, so it needs no token, and it never reads a Secret. Output is a table, CSV, JSON or a CycloneDX 1.6 CBOM, and every run ends with what it did not inspect. See the [reference page](/reference/crypto-inventory).
+- **Signatures for the command-line client.** Each release now signs the client's `checksums.txt` with the same keyless signature as the images and the chart. Two commands check the file you downloaded: [Verify the binary](/reference/crypto-inventory#verify-the-binary). The `go install` line in the README never resolved; it is replaced by a download from the release.
+- **The node agent's privileges, in one list.** The [chart README](https://github.com/avuruvision/avuru-obs/blob/main/deploy/helm/README.md#what-the-node-agent-can-touch) states what the sensor may touch on a node: privileged mode and its capability alternative, the host process namespace, every host path with its mode, and the cluster roles each option adds. A render test fails when the chart stops matching that list.
+- **A shared identity cannot hold a personal token.** `POST /api/v1/tokens` only checked that the caller was signed in, so a visitor using the shared demo login could create a long-lived API token on an account everyone shares. It now answers `403` for the demo account and for the anonymous identity. A token created on the demo account before this release stays valid until an administrator revokes it: list them with `GET /api/v1/tokens?user=demo-viewer`.
+- **An absolute time range on every screen.** Beside the 15m/1h/6h/24h presets, the global picker takes a start and an end, to the minute. The window rides the URL, so a pasted link opens on the same minutes.
+- **Log panels you fold, widen and follow.** In Signals → Logs, each service panel collapses, spans the full width, or tails its newest lines every five seconds while the others hold still. Lines now scroll inside the panel's own box, and the next page loads as you reach its bottom.
+- **Security updates in the images.** The gateway and the node agent move to the OpenTelemetry Collector 0.166.0 line, which closes GHSA-vf52-ppm4-c35w: a small compressed request could exhaust the gateway's memory before authentication. The hub image clears two HIGH findings (`go-jose`, `x/net`), and the collector builds use Go 1.27.
+
+See the [release artifacts](https://github.com/avuruvision/avuru-obs/releases/tag/v0.21.0).
