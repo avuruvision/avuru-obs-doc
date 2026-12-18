@@ -1,0 +1,23 @@
+---
+slug: ai-gateway
+title: "Give each AI workload its own key, model allowlist and budget"
+authors: [avuru]
+tags: [ai, security, platform]
+date: 2026-12-14
+---
+
+An optional AI gateway ships with the chart, off by default. Register a workload, give it a key, and the gateway enforces its models, budget and rate limits before a request reaches a provider. Released in [v0.21.0](/changelog/v0-21-0).
+
+{/* truncate */}
+
+- **Deployment.** `aiGateway.enabled` adds one Bifrost replica, pinned by digest, with its own persistent embedded store and no additional database. It needs the `ai` module, the gateway and ingest keys to be on, and the chart refuses to render otherwise. An install that leaves the flag off renders byte-identically.
+- **Spans land in the right project.** The gateway's spans reach the collector on a dedicated, bearer-authenticated receiver. A processor attributes each span to the project and workload that the gateway-validated key belongs to. Mixed batches are split per project, the caller's own tenant label is overwritten, and a span no project can own is dropped and counted in `avuru_ai_attribution_dropped_total`, not stored under a guess.
+- **Registration and governance.** A project administrator registers applications, agents and runners from the AI screen (Workloads and Access & budgets tabs, shown only when the gateway is configured) or from `/api/v1/ai/workloads`. Each workload gets its own keys, shown once, with an optional expiry. Revoke or rotate them: a rotated key gets the old key's full lifetime again, counted from the rotation. The model allowlist, monthly budget and per-minute limits are enforced by the gateway, and saving a policy returns what the gateway holds afterwards.
+- **Spend from the gateway's own accounting.** The Access tab reads spend from the gateway and labels it apart from the estimate the Usage tab derives from declared rates. It can trail enforcement by a few seconds.
+- **Isolation and bounds.** Every route needs a grant on the project, so two projects cannot read, charge or manage each other's workloads. A project holds up to 500 workloads and a workload up to 20 live keys. One more is refused with a 409. A gateway failure comes back as a 502 carrying the gateway's message.
+- **No prompt content.** Content persistence is off at both of the gateway's controls, and the collector's redaction runs on top. The chart's Ingress never routes to the gateway.
+- **A NetworkPolicy, on by default.** Only the hub, pods labelled `avuru.obs/ai-gateway-client: "true"` and the namespaces in `aiGateway.networkPolicy.allowedNamespaces` can connect, so list your client namespaces. It needs a CNI that enforces NetworkPolicy.
+
+**Known limitation.** On Bifrost v2.2.1, `POST /oauth2/register` answers without credentials even when governance authentication is on. Any client that can reach the gateway can add client records to its store. The NetworkPolicy narrows who can reach the gateway, but it works at layer 4 and cannot block that path for a client it allows. Keep the allowed namespaces short.
+
+Usage correlation, the exporter and the Efficiency view come in the last part. The routes are in the [API reference](/reference/api), and the design is in the [design note](https://github.com/avuruvision/avuru-obs/blob/main/design/2026-09-22-ai-gateway.md).

@@ -1,0 +1,23 @@
+---
+slug: ai-gateway
+title: "Donnez à chaque charge IA sa clé, sa liste de modèles et son budget"
+authors: [avuru]
+tags: [ai, security, platform]
+date: 2026-12-14
+---
+
+Une passerelle IA optionnelle est livrée avec le chart, désactivée par défaut. Enregistrez une charge, donnez-lui une clé, et la passerelle applique ses modèles, son budget et ses limites de débit avant qu'une requête n'atteigne un fournisseur. Publié dans la [v0.21.0](/changelog/v0-21-0).
+
+{/* truncate */}
+
+- **Déploiement.** `aiGateway.enabled` ajoute une réplique Bifrost, épinglée par digest, avec son propre stockage embarqué persistant et aucune base de données supplémentaire. Il faut que le module `ai`, la passerelle et les clés d'ingestion soient activés, sinon le chart refuse de se rendre. Une installation qui laisse le drapeau éteint se rend à l'octet près comme avant.
+- **Les spans arrivent dans le bon projet.** Les spans de la passerelle atteignent le collecteur par un récepteur dédié, protégé par un jeton porteur. Un processeur rattache chaque span au projet et à la charge auxquels appartient la clé validée par la passerelle. Les lots mixtes sont séparés par projet, l'étiquette de tenant fournie par l'appelant est écrasée, et un span qu'aucun projet ne peut revendiquer est abandonné et compté dans `avuru_ai_attribution_dropped_total`, au lieu d'être stocké sur une supposition.
+- **Enregistrement et gouvernance.** Un administrateur de projet enregistre applications, agents et exécuteurs depuis l'écran IA (onglets Charges et Accès et budgets, visibles seulement quand la passerelle est configurée) ou depuis `/api/v1/ai/workloads`. Chaque charge a ses propres clés, affichées une seule fois, avec une expiration facultative. Révoquez-les ou renouvelez-les : une clé renouvelée retrouve toute la durée de vie de l'ancienne, comptée à partir du renouvellement. La liste de modèles, le budget mensuel et les limites par minute sont appliqués par la passerelle, et l'enregistrement d'une politique renvoie ce que la passerelle détient ensuite.
+- **Une dépense issue de la comptabilité de la passerelle.** L'onglet Accès lit la dépense auprès de la passerelle et la distingue de l'estimation que l'onglet Usage calcule à partir des tarifs déclarés. Elle peut traîner de quelques secondes derrière l'application des limites.
+- **Isolation et bornes.** Chaque route exige un droit sur le projet : deux projets ne peuvent ni lire, ni facturer, ni gérer les charges l'un de l'autre. Un projet contient jusqu'à 500 charges et une charge jusqu'à 20 clés actives. Une de plus est refusée avec un 409. Une panne de la passerelle revient en 502 avec le message de la passerelle.
+- **Aucun contenu de prompt.** La conservation du contenu est désactivée aux deux commandes de la passerelle, et la rédaction du collecteur s'applique en plus. L'Ingress du chart ne route jamais vers la passerelle.
+- **Une NetworkPolicy, active par défaut.** Seuls le hub, les pods portant l'étiquette `avuru.obs/ai-gateway-client: "true"` et les espaces de noms listés dans `aiGateway.networkPolicy.allowedNamespaces` peuvent se connecter : listez vos espaces de noms clients. Il faut un CNI qui applique les NetworkPolicy.
+
+**Limite connue.** Sur Bifrost v2.2.1, `POST /oauth2/register` répond sans identifiants même quand l'authentification de la gouvernance est active. Tout client qui peut joindre la passerelle peut ajouter des enregistrements de clients dans son stockage. La NetworkPolicy restreint qui peut joindre la passerelle, mais elle agit en couche 4 et ne peut pas bloquer ce chemin pour un client qu'elle autorise. Gardez la liste des espaces de noms autorisés courte.
+
+La corrélation d'usage, l'exporteur et la vue Efficacité arrivent dans la dernière partie. Les routes figurent dans la [référence de l'API](/reference/api), et la conception dans la [note de conception](https://github.com/avuruvision/avuru-obs/blob/main/design/2026-09-22-ai-gateway.md).

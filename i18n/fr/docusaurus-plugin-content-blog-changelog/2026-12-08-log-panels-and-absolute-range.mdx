@@ -1,0 +1,17 @@
+---
+slug: log-panels-and-absolute-range
+title: "Repliez, élargissez et suivez chaque panneau de logs, sur la fenêtre de votre choix"
+authors: [avuru]
+tags: [logs, ui]
+date: 2026-12-08
+---
+
+Chaque panneau de service de Signaux → Logs se replie, s'élargit et se suit désormais séparément, et le sélecteur de temps global accepte un début et une fin. Publié dans la [v0.21.0](/changelog/v0-21-0).
+
+{/* truncate */}
+
+- **Des panneaux que l'on replie, élargit et suit.** Repliez ou dépliez un panneau, ou tous d'un coup. Étalez un panneau sur toute la largeur. Suivez-le et il affiche les lignes les plus récentes toutes les cinq secondes, calé en haut, jusqu'à ce que vous l'arrêtiez. Le suivi est propre à chaque panneau : un service peut rester en direct pendant que les autres restent figés. Il n'est pas proposé sur une fenêtre absolue, car une fenêtre fixe n'a rien à suivre.
+- **Les panneaux défilent dans leur propre cadre.** Un panneau ne rallonge plus la page en se chargeant. Ses lignes défilent sous un en-tête fixe dans un cadre de hauteur limitée, la page suivante se charge quand vous atteignez le bas, et un bouton Retour en haut apparaît quand vous êtes loin dans la liste. Le nombre de lignes de l'en-tête dit ce qui est chargé et s'il en reste.
+- **Une plage de temps absolue sur tous les écrans.** À côté des préréglages 15m, 1h, 6h et 24h, le sélecteur accepte un début et une fin, en heure locale, à la minute près. La fenêtre est portée par l'URL sous la forme `?range=custom&from=…&to=…` : un lien collé s'ouvre sur les mêmes minutes, et la fenêtre vous suit d'une page à l'autre comme un préréglage.
+
+Voir [Logs](/docs/signals/logs) pour l'écran. Tant que la v0.21.0 n'est pas publiée, ces fonctions sont disponibles avec la build du trunk.

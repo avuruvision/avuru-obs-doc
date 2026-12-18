@@ -2,11 +2,11 @@
 slug: v0-21-0
 title: "v0.21.0 — Ce qui se vérifie avant d'installer : clés, privilèges, signatures"
 authors: [avuru]
-tags: [security, platform, logs, ui]
-date: 2026-12-14
+tags: [security, platform, logs, ui, ai]
+date: 2026-12-18
 ---
 
-Une commande liste les certificats et les clés que votre cluster déclare, les privilèges de l'agent de nœud sont écrits et figés par un test, et le client en ligne de commande est livré avec une signature que vous pouvez vérifier. La version ajoute aussi une plage de temps absolue et des panneaux de logs que l'on peut suivre.
+Une commande liste les certificats et les clés que votre cluster déclare, les privilèges de l'agent de nœud sont écrits et figés par un test, et le client en ligne de commande est livré avec une signature que vous pouvez vérifier. La version ajoute aussi une plage de temps absolue, des panneaux de logs que l'on peut suivre et une passerelle IA optionnelle, désactivée par défaut.
 
 {/* truncate */}
 
@@ -16,6 +16,8 @@ Une commande liste les certificats et les clés que votre cluster déclare, les 
 - **Une identité partagée ne peut pas détenir de jeton personnel.** `POST /api/v1/tokens` vérifiait seulement que l'appelant était connecté : un visiteur passé par la connexion de démo pouvait donc créer un jeton d'API durable sur un compte que tout le monde partage. La route répond maintenant `403` pour le compte de démo et pour l'identité anonyme. Un jeton créé sur le compte de démo avant cette version reste valide tant qu'un administrateur ne l'a pas révoqué : listez-les avec `GET /api/v1/tokens?user=demo-viewer`.
 - **Une plage de temps absolue sur chaque écran.** À côté des préréglages 15m/1h/6h/24h, le sélecteur global accepte un début et une fin, à la minute. La fenêtre voyage dans l'URL : un lien collé s'ouvre sur les mêmes minutes.
 - **Des panneaux de logs à replier, élargir et suivre.** Dans Signaux → Logs, chaque panneau de service se replie, occupe toute la largeur, ou suit ses lignes les plus récentes toutes les cinq secondes pendant que les autres restent immobiles. Les lignes défilent désormais dans le cadre du panneau, et la page suivante se charge quand vous arrivez en bas.
-- **Des mises à jour de sécurité dans les images.** La passerelle et l'agent de nœud passent à la ligne 0.166.0 de l'OpenTelemetry Collector, qui corrige GHSA-vf52-ppm4-c35w : une petite requête compressée pouvait épuiser la mémoire de la passerelle avant toute authentification. L'image du hub n'a plus deux vulnérabilités HIGH (`go-jose`, `x/net`), et les collecteurs sont compilés avec Go 1.27.
+- **Un texte lisible et des commandes à la taille du doigt sur téléphone.** Le texte secondaire (en-têtes de tableau, lignes d'aide, compteurs, valeurs vides) a maintenant un contraste d'au moins 5,2:1 avec son fond, dans les deux thèmes. Sous le point de rupture `lg`, les boutons, les onglets, les préréglages de plage de temps, les commandes des panneaux de logs, les puces de service et les liens de navigation font au moins 44 px de haut. Sur ordinateur, les tailles compactes ne changent pas.
+- **Une passerelle IA optionnelle, désactivée par défaut.** Le chart peut déployer une passerelle qui donne à chaque charge IA sa propre clé, sa liste de modèles autorisés, son budget mensuel et ses limites de débit, et qui attribue ses spans au projet propriétaire de la clé. La corrélation d'usage et la vue Efficacité arriveront dans une prochaine version. L'[entrée consacrée à la passerelle](/changelog/ai-gateway) donne le détail, avec une limite connue.
+- **Des mises à jour de sécurité dans les images.** La passerelle et l'agent de nœud passent à la ligne 0.166.0 de l'OpenTelemetry Collector, qui corrige GHSA-vf52-ppm4-c35w : une petite requête compressée pouvait épuiser la mémoire de la passerelle avant toute authentification. L'image du hub n'a plus deux vulnérabilités HIGH (`go-jose`, `x/net`), et les collecteurs sont compilés avec Go 1.27. Les deux collecteurs fixent aussi `golang.org/x/net` à la v0.64.0 contre CVE-2026-97044 et CVE-2026-97047, publiées le 11 décembre.
 
 Voir les [artefacts de la release](https://github.com/avuruvision/avuru-obs/releases/tag/v0.21.0).
