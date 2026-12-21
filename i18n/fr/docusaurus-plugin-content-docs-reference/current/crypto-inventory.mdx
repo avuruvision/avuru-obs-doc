@@ -1,0 +1,313 @@
+---
+id: crypto-inventory
+title: "Inventaire cryptographique Kubernetes sans agent"
+sidebar_label: Inventaire cryptographique
+sidebar_position: 3.5
+description: "Listez les certificats, algorithmes de clé et points d'entrée TLS que votre cluster déclare, avec votre kubeconfig, sans agent. Export en table, CSV ou CBOM."
+---
+
+# Inventaire cryptographique Kubernetes : une commande, sans agent (CSV, CBOM)
+
+`avuruobs crypto inventory` liste ce qu'un cluster **déclare** de sa
+cryptographie : les certificats et leurs clés, les points d'entrée TLS, les
+points d'entrée qui ne déclarent aucun TLS, et les politiques TLS d'un
+maillage. La commande lit le cluster avec votre propre `kubectl`. Avuru Obs n'a
+pas besoin d'y être installé, et elle ne lit jamais un Secret.
+
+Disponible à partir de la v0.21.0.
+
+## Ce que vous obtenez
+
+```
+ROLE                NAMESPACE     NAME               HOSTS                              KEY                             ISSUER                          EXPIRES     TLS
+certificate         istio-system  edge-cert          *.example.com                      ECDSA 384                       ClusterIssuer/letsencrypt-prod  2027-01-20  -
+certificate         payments      api-cert           api.payments.svc                   RSA 2048                        Issuer/internal-ca              -           -
+certificate         shop          shop-tls           shop.example.com                   RSA 2048                        ClusterIssuer/letsencrypt-prod  2027-02-11  -
+tls-endpoint        edge          istio-ingress:443  *.example.com                      ECDSA 384                       ClusterIssuer/letsencrypt-prod  2027-01-20  SIMPLE, min TLS 1.2
+tls-endpoint        edge          manual             manual.example.com                 not declared (Secret not read)  -                               -           min not declared
+tls-endpoint        shop          shop               shop.example.com                   RSA 2048                        ClusterIssuer/letsencrypt-prod  2027-02-11  min not declared
+plaintext-endpoint  edge          istio-ingress:80   *.example.com                      -                               -                               -           -
+plaintext-endpoint  shop          shop               legacy.example.com                 -                               -                               -           -
+plaintext-endpoint  tools         wiki               wiki.internal                      -                               -                               -           -
+mtls-policy         istio-system  default            -                                  -                               -                               -           STRICT
+mtls-policy         payments      default            -                                  -                               -                               -           PERMISSIVE
+mtls-policy         payments      legacy             -                                  -                               -                               -           DISABLE
+mtls-policy         shop          inherit            -                                  -                               -                               -           UNSET
+client-tls-policy   payments      ledger             ledger.payments.svc.cluster.local  -                               -                               -           ISTIO_MUTUAL
+
+Inspected: 3 certificates.cert-manager.io, 3 ingresses.networking.k8s.io, 1
+gateways.networking.istio.io, 4 peerauthentications.security.istio.io, 2
+destinationrules.networking.istio.io
+Skipped: gateways.gateway.networking.k8s.io (API not installed)
+Not inspected by this command: Secrets, the control plane's certificates, SSH,
+IPsec, traffic outside the objects listed under inspected, and what is
+negotiated on the wire. This is a list of what the cluster declares. It is not
+an assessment.
+```
+
+La sortie de la commande est en anglais. Chaque ligne a l'un de ces cinq rôles :
+
+| Rôle | Ce que c'est |
+|---|---|
+| `certificate` | un `Certificate` cert-manager : algorithme et taille de clé, hôtes, émetteur, expiration |
+| `tls-endpoint` | un point d'entrée qui termine ou laisse passer du TLS, avec la clé de son certificat quand elle est déclarée |
+| `plaintext-endpoint` | un point d'entrée qui ne déclare aucun TLS |
+| `mtls-policy` | le mode TLS mutuel qu'une `PeerAuthentication` Istio déclare, et sa portée |
+| `client-tls-policy` | le mode TLS qu'une `DestinationRule` Istio déclare pour les appels vers un hôte |
+
+Les trois lignes sous le tableau s'affichent à chaque exécution, même quand
+l'inventaire est vide. La dernière dit ce que la commande n'a pas regardé : les
+Secrets, les certificats du plan de contrôle, SSH, IPsec, le trafic hors des
+objets inspectés, et ce qui est négocié sur le réseau.
+
+## Ce qu'il faut
+
+- **Le binaire `avuruobs`.** Un seul fichier, pour Linux, macOS ou Windows,
+  joint à [chaque release](https://github.com/avuruvision/avuru-obs/releases).
+  Il n'a aucune dépendance.
+- **`kubectl`**, pointé sur le cluster. La commande utilise l'authentification
+  que `kubectl get` utilise déjà pour vous.
+- **Un accès en lecture à six types d'objets**, et rien d'autre. Le rôle
+  ci-dessous en contient la liste complète. Il n'a aucune règle sur les
+  Secrets.
+
+La commande n'installe rien dans le cluster, et n'a besoin ni d'un hub ni d'un
+jeton.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: avuruobs-crypto-inventory-reader
+rules:
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: ["get", "list"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways"]
+    verbs: ["get", "list"]
+  - apiGroups: ["networking.istio.io"]
+    resources: ["gateways", "destinationrules"]
+    verbs: ["get", "list"]
+  - apiGroups: ["security.istio.io"]
+    resources: ["peerauthentications"]
+    verbs: ["get", "list"]
+```
+
+Un type d'objet que vous n'avez pas le droit de lister, ou dont l'API n'est pas
+installée, est nommé sous `Skipped` et la commande réussit quand même. Si rien
+du tout ne peut être lu, elle échoue au lieu d'afficher un tableau vide.
+
+## Lancer la commande
+
+```bash
+curl -fsSL -o avuruobs https://github.com/avuruvision/avuru-obs/releases/latest/download/avuruobs_linux_amd64
+chmod +x avuruobs
+
+./avuruobs crypto inventory --dry-run     # affiche les six lectures kubectl, n'en lance aucune
+./avuruobs crypto inventory               # tous les namespaces, en tableau
+```
+
+| Option | Ce qu'elle fait |
+|---|---|
+| `--context NOM` | utilise un autre contexte kubeconfig que le contexte courant |
+| `-n NAMESPACE` | lit un seul namespace ; par défaut, tous (`-A`) |
+| `-o table\|csv\|json\|cyclonedx` | choisit le format de sortie |
+| `--dry-run` | affiche les commandes `kubectl` et ne lance aucun processus |
+| `--fail-on EXPR` | sort avec le code `2` quand une ligne correspond, par exemple `'role=plaintext-endpoint'` |
+| `--kubectl CHEMIN` | utilise un `kubectl` qui n'est pas dans votre `PATH` |
+| `--mesh-root-namespace NOM` | le namespace où une politique vaut pour tout le maillage (`istio-system` par défaut) |
+| `--timeout 30s` | le temps accordé à l'ensemble des lectures |
+
+Codes de sortie : `0` l'inventaire est affiché, `1` la commande n'a pas pu
+s'exécuter, `2` `--fail-on` a trouvé une correspondance.
+
+`key_size` est un simple nombre. Une clé à courbe elliptique fait quelques
+centaines de bits par conception : `--fail-on 'key_size<2048'` correspond donc
+à toutes les clés ECDSA. Filtrez plutôt sur `role` ou `key_algorithm`.
+
+## Formats
+
+**Le tableau** (par défaut) est fait pour être lu. Il n'a pas de colonne pour
+le champ `note` ; les trois autres formats le portent.
+
+**Le CSV** a une ligne par ligne d'inventaire, sous un en-tête fixe. Les listes
+sont jointes par une espace : une cellule ne contient jamais de virgule en
+propre.
+
+```csv
+role,kind,namespace,name,hosts,key_algorithm,key_size,issuer,not_after,min_tls_version,cipher_suites,tls_mode,declared_by,note
+certificate,Certificate,istio-system,edge-cert,*.example.com,ECDSA,384,ClusterIssuer/letsencrypt-prod,2027-01-20T00:00:00Z,,,,Certificate istio-system/edge-cert,
+certificate,Certificate,payments,api-cert,api.payments.svc,RSA,2048,Issuer/internal-ca,,,,,Certificate payments/api-cert,key algorithm or size not set on the Certificate: cert-manager's default
+tls-endpoint,Ingress,edge,manual,manual.example.com,not declared (Secret not read),,,,,,,Ingress edge/manual,
+```
+
+**Le JSON** porte les mêmes champs, plus ce qui a été inspecté, ce qui a été
+ignoré et ce que la commande ne regarde jamais : les limites voyagent avec les
+données.
+
+```json
+{
+  "items": [
+    {
+      "role": "tls-endpoint",
+      "kind": "Ingress",
+      "namespace": "shop",
+      "name": "shop",
+      "hosts": ["shop.example.com"],
+      "key_algorithm": "RSA",
+      "key_size": 2048,
+      "issuer": "ClusterIssuer/letsencrypt-prod",
+      "not_after": "2027-02-11T09:00:00Z",
+      "min_tls_version": "",
+      "cipher_suites": [],
+      "tls_mode": "",
+      "declared_by": "Ingress shop/shop",
+      "note": ""
+    }
+  ],
+  "inspected": [{"resource": "ingresses.networking.k8s.io", "objects": 3}],
+  "skipped": [{"resource": "gateways.gateway.networking.k8s.io", "reason": "API not installed"}],
+  "not_inspected": ["Secrets", "the control plane's certificates"]
+}
+```
+
+L'exemple est raccourci : un document réel liste chaque ligne, chaque ressource
+et les six entrées de `not_inspected`.
+
+**CycloneDX** (`-o cyclonedx`) écrit un CBOM, une nomenclature cryptographique
+au format CycloneDX 1.6 JSON. Un certificat, son algorithme de clé et chaque
+configuration TLS déclarée sont des composants `cryptographic-asset`. Un
+certificat dépend de son algorithme, et un point d'entrée de son certificat.
+
+```json
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "algorithm/RSA-2048",
+      "name": "RSA-2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {"primitive": "pke", "parameterSetIdentifier": "2048"}
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "certificate/shop/shop-tls",
+      "name": "shop-tls",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=shop.example.com",
+          "issuerName": "ClusterIssuer/letsencrypt-prod",
+          "notValidAfter": "2027-02-11T09:00:00Z",
+          "certificateFormat": "X.509"
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {"ref": "certificate/shop/shop-tls", "dependsOn": ["algorithm/RSA-2048"]}
+  ]
+}
+```
+
+Cet exemple est raccourci lui aussi. Un point d'entrée sans TLS est l'absence
+d'un actif : il ne peut pas être un composant, et voyage comme propriété du
+document, `avuruobs:plaintext-endpoint`. Les ressources ignorées et la liste de
+ce qui n'est jamais inspecté voyagent de la même façon. Les champs pour
+lesquels CycloneDX n'a pas d'emplacement (namespace, hôtes, objet déclarant)
+sont des propriétés de composant sous le préfixe `avuruobs:`.
+
+Le même état du cluster donne la même sortie, à l'octet près. Seul l'horodatage
+du CBOM change entre deux exécutions.
+
+## Ce qu'elle lit
+
+| Objet | Ce qui est pris |
+|---|---|
+| `Certificate` cert-manager | algorithme et taille de clé, noms DNS et nom commun, émetteur, Secret écrit, expiration, et si cert-manager le déclare Ready |
+| `Ingress` | les hôtes de chaque bloc TLS et le Secret qu'il nomme ; les hôtes qui ont une règle et aucun bloc TLS |
+| `Gateway` de la Gateway API | par listener : protocole, nom d'hôte, mode TLS, référence de certificat |
+| `Gateway` Istio | par serveur : hôtes, mode TLS, versions TLS minimale et maximale, suites de chiffrement, nom du credential |
+| `PeerAuthentication` Istio | le mode TLS mutuel, et s'il vaut pour le maillage, un namespace ou un workload |
+| `DestinationRule` Istio | le mode TLS déclaré pour les appels vers un hôte |
+
+Un Ingress ou une Gateway nomme un Secret. Quand un `Certificate` écrit ce
+Secret, la ligne du point d'entrée reprend la clé, l'émetteur et l'expiration
+du `Certificate`. C'est la seule voie par laquelle une clé arrive sur une ligne
+de point d'entrée.
+
+Un `Certificate` qui ne fixe ni algorithme ni taille de clé reçoit les valeurs
+par défaut de cert-manager (RSA, 2048 bits). La ligne affiche ces valeurs, et
+sa note précise que ce sont des valeurs par défaut que personne n'a écrites.
+
+Un `Certificate` que cert-manager ne déclare pas Ready est signalé dans la
+note. Il n'a pas été émis : la clé déclarée n'est peut-être pas encore celle
+que le point d'entrée sert.
+
+## Ce qu'elle ne voit pas
+
+Tout ce qui est hors des six types d'objets ci-dessus manque à l'inventaire.
+
+- **Les Secrets.** Un Secret TLS contient la clé privée à côté du certificat,
+  et Kubernetes ne sait pas donner accès à l'un sans l'autre. La commande ne
+  les lit donc pas. Un point d'entrée dont aucun `Certificate` ne décrit le
+  Secret affiche `not declared (Secret not read)` : les certificats créés à la
+  main, par un autre outil ou par un répartiteur de charge cloud apparaissent
+  sans leur clé.
+- **Les réglages TLS du contrôleur.** Un Ingress n'a pas de champ pour une
+  version TLS minimale ou une liste de suites, et un listener de la Gateway API
+  n'a que des options propres à chaque implémentation, que la commande ne lit
+  pas. Ces lignes affichent `min not declared`. Le vrai plancher se règle dans
+  la configuration du contrôleur.
+- **Ce qui est négocié sur le réseau.** Un minimum déclaré n'est pas la version
+  sur laquelle un client et un serveur s'accordent. La commande n'observe
+  aucune poignée de main.
+- **Le plan de contrôle.** Les certificats du serveur d'API, d'etcd et des
+  kubelets vivent dans des fichiers sur les nœuds, pas dans ces objets.
+- **Les nœuds et le réseau.** SSH, IPsec, WireGuard, le chiffrement des
+  disques.
+- **Les applications.** Les clés de signature de jetons, le TLS des bases de
+  données, tout ce qui est chiffré dans le code.
+- **Le trafic qu'aucun objet ne décrit.** Un service qui parle TLS de lui-même,
+  sans Ingress, Gateway ni politique de maillage devant lui.
+- **Les autres namespaces, avec `-n`.** Un certificat rangé ailleurs (le
+  credential d'une gateway Istio dans `istio-system`, par exemple) n'est pas
+  lu, et le point d'entrée affiche `not declared`.
+- **L'expiration sans le statut de cert-manager.** La date vient du statut du
+  `Certificate`. Si le contrôleur n'a rien rapporté, la cellule est vide.
+
+La commande ne rend aucun verdict. Elle liste des algorithmes et des réglages ;
+elle ne dit pas si un cluster est prêt pour quoi que ce soit, et ne recommande
+aucun algorithme.
+
+## Vérifier le binaire {/* #verify-the-binary */}
+
+À partir de la v0.21.0, chaque release signe le fichier `checksums.txt` du
+client avec la même signature sans clé que les images et le chart. La signature
+couvre le fichier de sommes de contrôle, et la somme de contrôle couvre le
+binaire que vous avez téléchargé.
+
+```bash
+base=https://github.com/avuruvision/avuru-obs/releases/download/v0.21.0
+curl -fsSLO $base/avuruobs_linux_amd64 -O $base/checksums.txt -O $base/checksums.txt.sigstore.json
+
+cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/avuruvision/avuru-obs/\.github/workflows/release\.yml@refs/tags/v'
+
+sha256sum --ignore-missing -c checksums.txt
+```
+
+`checksums.txt.sigstore.json` est un bundle Sigstore standard : tout
+vérificateur Sigstore le lit. Pour compiler le binaire vous-même :
+`cd clients/cli && go build -o avuruobs ./cmd/avuruobs`.
+
+Les autres commandes sont décrites dans la [référence du CLI](/reference/cli).

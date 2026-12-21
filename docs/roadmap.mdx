@@ -520,7 +520,23 @@ until that measurement runs.
 
 Shipped as the [v0.20.0 release](/changelog/v0-20-0).
 
-## Beyond v0.20 (directional)
+## v0.21 — what you can check before you install (released 2026-12-18)
+
+This release is about what a stranger can verify before
+installing: a [cryptographic inventory](/reference/crypto-inventory) of a
+cluster from the command line, without an agent and without reading a Secret;
+a signature on
+the command-line client's binaries; the node agent's privileges listed in the
+chart README and pinned by a render test; and a shared demo or anonymous
+identity that can no longer create a personal API token. It also ships an
+absolute time range on every screen, log panels that fold, widen and follow,
+readable secondary text and 44 px controls on a phone, the collectors moved to
+the OpenTelemetry Collector 0.166.0 line for a security fix, and the first two
+parts of an optional AI gateway, off by default.
+
+Shipped as the [v0.21.0 release](/changelog/v0-21-0).
+
+## Beyond v0.21 (directional)
 
 - **The proxies from the scrape, not from spans.** On an ambient cluster
   ztunnel emits no span, so the Proxies tab has no row for it even while its
